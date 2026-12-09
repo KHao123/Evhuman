@@ -1,0 +1,14 @@
+# Install PyTorch / torchvision matching your CUDA version first, e.g.:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.24.0
+scipy>=1.10.0
+opencv-python>=4.7.0
+Pillow>=9.5.0
+scikit-image>=0.20.0
+tqdm>=4.65.0
+termcolor>=2.0.0
+pyiqa>=0.1.10
+PyYAML>=6.0
+absl-py>=1.4.0

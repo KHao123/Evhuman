@@ -1,0 +1,12 @@
+dataset:
+  zju_mocap_path: /path/to/zju_mocap
+  subject: '392'
+  sex: 'neutral'
+
+eval_view: 1-22  # camera index, from Camera_B2 to Camera_B23
+max_frames: -1
+skip: 30  # choose image per 30 frame
+
+output:
+  dir: dataset/zju_mocap/processed
+  name: '392_eval'

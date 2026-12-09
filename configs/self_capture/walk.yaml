@@ -1,0 +1,13 @@
+task: 'self_capture'
+subject: 's1_walk_romp'
+experiment: 'evhuman'
+
+# DAVIS-346 captures (346 x 260), pose priors estimated from events
+resize_img_scale: 1.0
+# observed-view evaluation: human composited on white
+bgcolor: [255., 255., 255.]
+
+# 400k iterations (paper schedule: lr * 0.1^(iter / (lrate_decay * 1000)))
+train:
+  maxiter: 400000
+  lrate_decay: 500

@@ -1,0 +1,6 @@
+*.pyc
+__pycache__/
+dataset
+experiments/
+logs/
+third_parties/smpl/models/*.pkl

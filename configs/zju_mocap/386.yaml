@@ -1,0 +1,13 @@
+task: 'zju_mocap'
+subject: '386'
+experiment: 'evhuman'
+
+# ZJU-MoCap frames are 1024 x 1024; train / evaluate at 512 x 512
+resize_img_scale: 0.5
+# evaluation reference: ground-truth human composited on black
+bgcolor: [0., 0., 0.]
+
+# 400k iterations (paper schedule: lr * 0.1^(iter / (lrate_decay * 1000)))
+train:
+  maxiter: 400000
+  lrate_decay: 500

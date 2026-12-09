@@ -1,0 +1,159 @@
+##############################################
+## Network Specs
+
+# modules
+network_module: 'core.nets.human_nerf.network'
+trainer_module: 'core.train.trainers.human_nerf.trainer'
+lr_updater_module: 'core.train.trainers.human_nerf.lr_updaters.exp_decay'
+optimizer_module: 'core.train.optimizers.human_nerf.optimizer'
+
+# positional embedder -- canonical mlp
+embedder:
+  module: "core.nets.human_nerf.embedders.fourier"
+
+# positional embedder -- non-rigid motion mlp
+non_rigid_embedder:
+  module: "core.nets.human_nerf.embedders.hannw_fourier"
+
+# canonical mlp (mapping network F_c): 8 x 256
+canonical_mlp:
+  module: 'core.nets.human_nerf.canonical_mlps.mlp_rgb_sigma'
+  mlp_depth: 8         # layers in network
+  mlp_width: 256       # channels per layer
+  multires: 10         # log2 of max freq for positional encoding (3D location)
+  i_embed: 0           # set 0 for default positional encoding, -1 for none
+
+# motion weights volume (motion field: FC + 5 conv layers)
+mweight_volume:
+  module: 'core.nets.human_nerf.mweight_vol_decoders.deconv_vol_decoder'
+  embedding_size: 256
+  volume_size: 32
+
+# non-rigid motion mlp
+non_rigid_motion_mlp:
+  module: 'core.nets.human_nerf.non_rigid_motion_mlps.mlp_offset'
+  condition_code_size: 69
+  mlp_width: 128
+  mlp_depth: 6
+  skips: [4]
+  multires: 6       # log2 of max freq for positional encoding (3D location)
+  i_embed: 0        # set 0 for default positional encoding, -1 for none
+  kick_in_iter: 10000
+  full_band_iter: 50000
+
+# pose network of the time-continuous pose interpolation: 4 x 256 MLP that
+# predicts a residual rotation from the Slerp-interpolated pose + gamma(t)
+pose_decoder:
+  module: 'core.nets.human_nerf.pose_decoders.mlp_delta_body_pose'
+  embedding_size: 69
+  mlp_width: 256
+  mlp_depth: 4
+  kick_in_iter: 0    # set > maxiter to disable the learned residual (Slerp only)
+  ts_multires: 10    # time embedding size = 1 + 2 * ts_multires
+
+# pixel-aligned background representation
+background:
+  type: 'cnn'     # 'cnn': CNN-generated 2D grid (EvHuman); 'fixed': constant cfg.bgcolor (w/o BR)
+  area_size: 128  # H_b = W_b
+
+
+##############################################
+## Event model
+
+event:
+  gamma: 2.2        # g in log(C^g + eps)
+  eps: 0.00001
+  threshold: 0.5    # C_opt: contrast threshold used in the loss
+
+
+##############################################
+## Data Configuration
+
+train_keyfilter: ['rays',
+                  'motion_bases', 'motion_weights_priors',
+                  'cnl_bbox', 'dst_posevec_69']
+test_keyfilter: ['rays', 'target_rgbs',
+                 'motion_bases', 'motion_weights_priors',
+                  'cnl_bbox', 'dst_posevec_69']
+
+train:
+  dataset_module: 'core.data.human_nerf.train'
+  continuous: True   # time-continuous pose interpolation
+  ray_shoot_mode: 'image'
+  n_rays: 2048
+  perturb: 1.        # only for training, set to 0. for no jitter, 1. for jitter
+  batch_size: 1
+  shuffle: True
+  drop_last: False
+  maxiter: 400000
+  lr: 0.0005  # 5e-4
+  lr_mweight_vol_decoder: 0.00005 # 5e-5
+  lr_pose_decoder: 0.00005        # 5e-5
+  lr_non_rigid_mlp: 0.00005       # 5e-5
+  lr_background_decoder: 0.00005  # 5e-5
+  lrate_decay: 500
+  optimizer: 'adam'
+  lossweights:
+    mse_event: 1.0
+    range: 0.01
+  collapse_check_iters: [300, 1000, 2500, 5000, 10000]
+  collapse_min_coverage: 0.001
+  max_collapse_restarts: 5
+  log_interval: 20
+  save_checkpt_interval: 2000
+  save_model_interval: 50000
+
+progress:
+  dataset_module: 'core.data.human_nerf.train'
+  batch_size: 1
+  shuffle: False
+  drop_last: False
+  dump_interval: 5000
+
+movement:
+  dataset_module: 'core.data.human_nerf.train'
+  batch_size: 1
+  shuffle: False
+  drop_last: False
+
+freeview:
+  dataset_module: 'core.data.human_nerf.freeview'
+  batch_size: 1
+  shuffle: False
+  drop_last: False
+  frame_idx: 0
+
+tpose:
+  dataset_module: 'core.data.human_nerf.tpose'
+  batch_size: 1
+  shuffle: False
+  drop_last: False
+
+
+##############################################
+## Misc
+
+total_bones: 24
+bbox_offset: 0.3
+
+# constant background composited when rendering for evaluation / visualization
+bgcolor: [0., 0., 0.]
+resize_img_scale: 1.0
+
+seed: 0
+load_net: latest
+save_all: True    # save snapshots every train.save_model_interval
+
+N_samples: 128      # number of samples for each ray in coarse ray matching
+
+perturb: 1.        # only for training, set to 0. for no jitter, 1. for jitter
+
+netchunk_per_gpu: 300000 # number of pts sent through network in parallel, decrease if running out of memory
+chunk: 32768   # 32768=1024*32, number of rays processed in parallel, decrease if running out of memory
+n_gpus: 1
+
+# evaluation
+eval:
+  num_frames: -1        # >0: evaluate on this many uniformly-sampled frames
+  align: 'sequence'     # primary alignment mode saved to images/ and per_frame.csv ('sequence' or 'frame')
+  ssim_data_range: 2.0  # SSIM data_range for ZJU-MoCap evaluation
